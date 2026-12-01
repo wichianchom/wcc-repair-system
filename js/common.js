@@ -153,12 +153,15 @@
   // ---------- ผู้ลงนามในบันทึกข้อความ ----------
   // ลำดับช่องลงนาม (ตำแหน่งและหัวข้อมาจาก CFG.approvers / ชื่อแก้ได้ที่หน้าเจ้าหน้าที่ > ผู้ลงนาม)
   const SIGNER_SLOTS = ['generalHead', 'generalDeputy', 'supplyOfficer', 'supplyHead', 'budgetHead', 'budgetDeputy', 'director'];
-  // ช่องลงนามที่มีในแบบฟอร์มแต่ละประเภท (งานไอทีไม่มีช่องกลุ่มบริหารงบประมาณ)
+  // ช่องลงนามที่มีในแบบฟอร์มแต่ละประเภท (ฉบับ 1 ธ.ค. 2569 ทั้งสองแบบมีครบทุกช่อง)
   const FORM_SLOTS = {
     General: SIGNER_SLOTS,
-    IT: ['generalHead', 'generalDeputy', 'supplyOfficer', 'supplyHead', 'director']
+    IT: SIGNER_SLOTS
   };
   function slotsFor(type) { return FORM_SLOTS[type] || FORM_SLOTS.General; }
+  // จำนวนช่องรายการในแบบฟอร์ม: งานทั่วไป 2 รายการ / งานไอที 1 รายการ
+  const FORM_ITEMS = { General: 2, IT: 1 };
+  function maxItems(type) { return FORM_ITEMS[type] || Math.max.apply(null, Object.values(FORM_ITEMS)); }
 
   // วันที่แบบ YYYY-MM-DD ตามเวลาไทย
   function ymd(d) {
@@ -198,7 +201,7 @@
   const PRINTABLE = ['ดำเนินการ', 'เสร็จสิ้น'];
   // รุ่นของแบบฟอร์มแต่ละประเภท — เปลี่ยนค่าเมื่อแก้หน้าตาใบแจ้งซ่อม ไฟล์ PDF ใน Drive ที่สร้างก่อนหน้าจะถูกนับว่าเป็นแบบเก่า
   // (ค่าไม่ซ้ำกันระหว่างประเภท เพื่อให้ใบที่เปลี่ยนประเภทงานหลังบันทึก PDF ถูกนับว่าเป็นแบบเก่าด้วย)
-  const FORM_VERSIONS = { General: '2026-11-06', IT: 'IT-2026-11-17' };
+  const FORM_VERSIONS = { General: '2026-11-06', IT: 'IT-2026-12-01' };
   function formVersion(t) { return FORM_VERSIONS[t && t.type] || FORM_VERSIONS.General; }
   function pdfOutdated(t) { return !!(t && t.pdfId) && t.pdfForm !== formVersion(t) && !printBlock(t); }
 
@@ -216,7 +219,7 @@
     esc, statusOf, statusBadge, typeBadge, padNo, toDate, formatDate, thaiDateParts,
     driveThumb, driveView, compressImage, uploadImage, configReady, toast, firestoreErrorText,
     csvCell, storageGet, storageSet,
-    SIGNER_SLOTS, FORM_SLOTS, slotsFor, ymd, defaultSubNote, subActiveOn, resolveSigner, printBlock, needsComment,
+    SIGNER_SLOTS, FORM_SLOTS, slotsFor, FORM_ITEMS, maxItems, ymd, defaultSubNote, subActiveOn, resolveSigner, printBlock, needsComment,
     FORM_VERSIONS, formVersion, pdfOutdated
   };
 })();

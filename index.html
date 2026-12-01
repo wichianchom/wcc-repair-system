@@ -151,7 +151,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold">รายการที่ต้องการซ่อม <span class="text-red-500">*</span></span>
-            <span class="text-xs text-gray-400">สูงสุด 2 รายการ (ตามแบบฟอร์ม)</span>
+            <span id="items-limit" class="text-xs text-gray-400">สูงสุด 2 รายการ (ตามแบบฟอร์ม)</span>
           </div>
           <div id="items" class="space-y-3"></div>
           <button type="button" id="add-item" class="mt-3 w-full border-2 border-dashed border-gray-300 hover:border-blue-400 hover:text-blue-700 text-gray-500 rounded-xl py-2.5 text-sm font-medium transition">+ เพิ่มรายการ</button>
@@ -202,7 +202,6 @@
     }
     const { CFG, esc, STATUS_LIST } = window.App;
     const $ = id => document.getElementById(id);
-    const MAX_ITEMS = 2; // แบบฟอร์มบันทึกข้อความมีช่องรายการ 2 ช่อง
     const REMEMBER_KEY = 'repair:reporter';
 
     document.querySelectorAll('[data-school]').forEach(el => { el.textContent = CFG.schoolName || ''; });
@@ -414,14 +413,40 @@
         </div>`;
     }
 
+    // จำนวนรายการตามแบบฟอร์มของประเภทที่เลือก (งานทั่วไป 2 / งานไอที 1)
+    function selectedType() { return (form.querySelector('input[name="type"]:checked') || {}).value || ''; }
+    function maxItems() { return App.maxItems(selectedType()); }
+
     function refreshItemRows() {
       const rows = [...$('items').querySelectorAll('.item-row')];
+      const max = maxItems(), type = selectedType();
       rows.forEach((row, i) => {
         row.querySelector('.item-title').textContent = 'รายการที่ ' + (i + 1);
         row.querySelector('.remove-item').classList.toggle('hidden', rows.length === 1);
+        const over = i >= max;
+        row.classList.toggle('border-amber-400', over);
+        row.classList.toggle('bg-amber-50', over);
+        let note = row.querySelector('.item-over');
+        if (over && !note) {
+          row.insertAdjacentHTML('afterbegin', '<p class="item-over text-xs text-amber-700 mb-2"></p>');
+          note = row.querySelector('.item-over');
+        }
+        if (note) {
+          note.classList.toggle('hidden', !over);
+          note.textContent = over ? `⚠️ ${App.TYPES[type].label}แจ้งได้ใบละ ${max} รายการ (ตามแบบฟอร์ม) — ลบรายการนี้ แล้วแจ้งแยกเป็นอีกใบ` : '';
+        }
       });
-      $('add-item').classList.toggle('hidden', rows.length >= MAX_ITEMS);
+      $('add-item').classList.toggle('hidden', rows.length >= max);
+      $('items-limit').textContent = type === 'IT' ? 'งานไอที 1 รายการต่อใบ (ตามแบบฟอร์ม)'
+        : type ? 'สูงสุด 2 รายการ (ตามแบบฟอร์ม)' : 'งานทั่วไปสูงสุด 2 รายการ · งานไอที 1 รายการ';
     }
+    form.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener('change', () => {
+      // แถวว่างที่เกินจำนวนของแบบฟอร์มลบทิ้งได้เลย (แถวที่กรอกแล้วคงไว้ให้ผู้ใช้ตัดสินใจเอง)
+      [...$('items').querySelectorAll('.item-row')].slice(maxItems()).forEach(row => {
+        if (![...row.querySelectorAll('.field')].some(f => f.value.trim())) row.remove();
+      });
+      refreshItemRows();
+    }));
 
     function addItemRow() {
       $('items').insertAdjacentHTML('beforeend', itemRowHtml($('items').children.length));
@@ -547,6 +572,8 @@
         items.push({ item, qty, code, reason });
       });
       if (!items.length) problems.push('กรอกรายการที่ต้องการซ่อมอย่างน้อย 1 รายการ');
+      const max = maxItems();
+      if (items.length > max) problems.push(`ลบรายการที่ ${max + 1} ออก (${App.TYPES[selectedType()].label}แจ้งได้ใบละ ${max} รายการ) แล้วแจ้งแยกเป็นอีกใบ`);
       return { items, problems };
     }
 

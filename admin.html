@@ -175,6 +175,7 @@
         <div>
           <label for="e-reason" class="block text-sm font-semibold mb-1">ความคิดเห็นของเจ้าหน้าที่ / ผลการตรวจสอบ <span id="e-reason-hint" class="font-normal text-gray-400"></span></label>
           <textarea id="e-reason" class="field" rows="3" maxlength="2000" placeholder="เช่น เปลี่ยนสายไฟใหม่ ใช้งานได้ปกติ"></textarea>
+          <p id="e-reason-fit" class="text-xs mt-1 hidden" aria-live="polite"></p>
         </div>
 
         <div>
@@ -511,12 +512,42 @@
         names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
       $('e-staff').value = current || '';
     }
-    $('e-type').addEventListener('change', () => { fillStaff($('e-type').value, $('e-staff').value); toggleSignerRows(); reasonHint(); });
+    $('e-type').addEventListener('change', () => { fillStaff($('e-type').value, $('e-staff').value); toggleSignerRows(); reasonHint(); reasonFit(); });
+    $('e-reason').addEventListener('input', reasonFit);
     // งานไอที: ความเห็นพิมพ์ลงในแบบฟอร์ม (บังคับกรอก) / งานทั่วไป: แบบฟอร์มไม่มีช่องนี้ (เก็บไว้ในระบบเท่านั้น)
     function reasonHint() {
       $('e-reason-hint').textContent = $('e-type').value === 'IT'
-        ? '(พิมพ์ลงในใบแจ้งซ่อม · ต้องกรอกก่อนเปลี่ยนเป็น "ดำเนินการ")'
+        ? '(พิมพ์ลงในใบแจ้งซ่อม 1 บรรทัด · ต้องกรอกก่อนเปลี่ยนเป็น "ดำเนินการ")'
         : '(ไม่บังคับ · เก็บไว้ในระบบ ไม่พิมพ์ลงใบแจ้งซ่อม)';
+    }
+
+    // ใบไอทีมีช่องความเห็นช่าง 1 บรรทัด: วัดความยาวด้วยฟอนต์เดียวกับหน้าพิมพ์ แล้วเตือนถ้าพิมพ์ไม่ครบ
+    const TECH_LINE_PT = 471.7, TECH_SIZE = 16, TECH_MIN = 11;   // ตรงกับช่องใน print.html
+    const THAI_DIGITS = '๐๑๒๓๔๕๖๗๘๙';
+    const fitCtx = document.createElement('canvas').getContext('2d');
+    let fitFont = null, fitSeq = 0;
+    function loadFitFont() {
+      if (!fitFont) {
+        fitFont = window.FontFace
+          ? new FontFace('MemoFit', "local('TH SarabunIT๙'), local('THSarabunIT๙'), url('fonts/THSarabunNew.woff2')")
+              .load().then(f => { document.fonts.add(f); return true; }).catch(() => false)
+          : Promise.resolve(false);
+      }
+      return fitFont;
+    }
+    async function reasonFit() {
+      const el = $('e-reason-fit'), seq = ++fitSeq;
+      const text = $('e-reason').value.replace(/\s+/g, ' ').trim().replace(/\d/g, d => THAI_DIGITS[d]);
+      if ($('e-type').value !== 'IT' || !text || !(await loadFitFont()) || seq !== fitSeq) {
+        if (seq === fitSeq) el.classList.add('hidden');
+        return;
+      }
+      const width = size => { fitCtx.font = `${size}pt MemoFit`; return fitCtx.measureText(text).width * 0.75; };
+      const ok = width(TECH_MIN) <= TECH_LINE_PT;
+      el.className = 'text-xs mt-1 ' + (ok ? 'text-green-700' : 'text-amber-700 font-medium');
+      el.textContent = !ok ? '⚠️ ยาวเกิน 1 บรรทัดของใบแจ้งซ่อม ข้อความท้าย ๆ จะถูกตัดออก — ควรเขียนให้สั้นลง'
+        : width(TECH_SIZE) > TECH_LINE_PT ? '✓ พิมพ์ได้ครบใน 1 บรรทัด (ตัวอักษรจะย่อลงเล็กน้อย)'
+        : '✓ พิมพ์ได้ครบใน 1 บรรทัด';
     }
 
     async function openModal(id) {
@@ -551,7 +582,7 @@
       $('m-updated').textContent = '';
       $('m-print').href = 'print.html?id=' + encodeURIComponent(id);
       refreshPrintBtn(id);
-      reasonHint();
+      reasonHint(); reasonFit();
       renderTicketSigners(t);
       refreshPdfRow(id);
       modal.classList.add('active');

@@ -120,19 +120,21 @@
         date: { x: 312, b: 144.0, w: 218, line: true },
         name: { x: 165.9, b: 215.5, w: 150.3 },
         dept: { x: 387.2, b: 215.5, w: 111.4 },
+        // แบบฟอร์มงานไอที (ฉบับ 1 ธ.ค. 2569): รายการเดียว · ความเห็นช่าง 1 บรรทัด
+        // ช่างเทคโนโลยี → กลุ่มบริหารงานทั่วไป → เจ้าหน้าที่พัสดุ → กลุ่มบริหารงบประมาณ → ผู้อำนวยการ
         items: [
-          { item: { x: 120.6, b: 251.6, w: 171 }, code: { x: 365.6, b: 251.6, w: 165.8 }, reason: [{ x: 151.4, b: 269.7, w: 380.8 }] },
-          { item: { x: 120.6, b: 287.8, w: 170.8 }, code: { x: 365.5, b: 287.8, w: 165.9 }, reason: [{ x: 151.4, b: 305.8, w: 380.8 }] }
+          { item: { x: 120.6, b: 251.6, w: 171 }, code: { x: 365.6, b: 251.6, w: 165.8 }, reason: [{ x: 151.4, b: 269.7, w: 380.8 }] }
         ],
-        reporter: { pl: 260.6, pr: 388.4, b: 414.3 },
-        tech: { lines: [{ x: 56.7, b: 468.6, w: 476.7 }, { x: 56.7, b: 486.7, w: 476.7 }], name: { pl: 236.4, pr: 364.2, b: 522.8 } },
-        // แบบฟอร์มงานไอที (ฉบับ 17 พ.ย. 2569): ช่างเทคโนโลยี → กลุ่มบริหารงานทั่วไป → เจ้าหน้าที่พัสดุ → ผู้อำนวยการ
+        reporter: { pl: 260.6, pr: 388.4, b: 378.2 },
+        tech: { lines: [{ x: 56.7, b: 414.4, w: 476.7 }], name: { pl: 236.4, pr: 364.2, b: 450.6 } },
         signers: {
-          generalHead:   { cx: 126.3,  b: 595.1, col: LEFT_COL },
-          generalDeputy: { cx: 386.75, b: 595.1, col: RIGHT_COL },
-          supplyOfficer: { cx: 133.6,  b: 674.2, col: LEFT_COL },
-          supplyHead:    { cx: 387.3,  b: 674.2, col: RIGHT_COL },
-          director:      { cx: 302.85, b: 760.1, col: FULL, titleB: 778.3 }
+          generalHead:   { cx: 126.3,  b: 522.8, col: LEFT_COL },
+          generalDeputy: { cx: 386.75, b: 522.8, col: RIGHT_COL },
+          supplyOfficer: { cx: 133.6,  b: 602.0, col: LEFT_COL },
+          supplyHead:    { cx: 387.3,  b: 602.0, col: RIGHT_COL },
+          budgetHead:    { cx: 128.85, b: 681.0, col: LEFT_COL },
+          budgetDeputy:  { cx: 387.35, b: 681.0, col: RIGHT_COL },
+          director:      { cx: 302.85, b: 779.25, col: FULL, titleB: 797.4 }
         }
       }
     };
@@ -262,11 +264,25 @@
     // ================================================================
     //  หน้าบันทึกข้อความ (แบบฟอร์มต้นฉบับ + ข้อมูลที่กรอก)
     // ================================================================
+    // ใบที่มีรายการมากกว่าช่องในแบบฟอร์ม (เช่น ใบไอทีเก่าที่แจ้งไว้ 2 รายการ แต่แบบใหม่มีช่องเดียว)
+    // รวมรายการส่วนเกินไว้ในช่องสุดท้าย ไม่ให้ข้อมูลหาย
+    function fitItems(items, n) {
+      if (items.length <= n) return items;
+      const rest = items.slice(n - 1);
+      const join = (k, sep) => rest.map(i => String(i[k] || '').trim()).filter(Boolean).join(sep);
+      return items.slice(0, n - 1).concat([{
+        item: join('item', ', '),
+        qty: join('qty', ', '),
+        code: join('code', ', '),
+        reason: rest.map(i => [i.item, i.reason].map(s => String(s || '').trim()).filter(Boolean).join(': ')).filter(Boolean).join(' / ')
+      }]);
+    }
+
     function memoPage(t, settings) {
       const isIT = t.type === 'IT';
       const L = LAYOUT[isIT ? 'IT' : 'General'];
       const d = App.thaiDateParts(t.createdAt);
-      const items = (Array.isArray(t.items) ? t.items : []).filter(Boolean);
+      const items = fitItems((Array.isArray(t.items) ? t.items : []).filter(Boolean), L.items.length);
       let html = '';
 
       html += field(`${d.day} ${d.month} ${d.year}`, L.date);
